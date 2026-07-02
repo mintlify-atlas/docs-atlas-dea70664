@@ -36,7 +36,7 @@ interface Props {
 
 ## Estado interno (`useState`)
 
-El componente administra ocho piezas de estado local:
+El componente administra nueve piezas de estado local:
 
 | Variable | Tipo | Valor inicial | Descripción |
 |---|---|---|---|
@@ -48,6 +48,7 @@ El componente administra ocho piezas de estado local:
 | `filterRoute` | `string` | `'all'` | ID de la ruta activa para el filtro, o `'all'` para mostrar todas. |
 | `sidebarOpen` | `boolean` | `false` | Controla la visibilidad del panel lateral. |
 | `userTurno` | `string` | `''` | Turno seleccionado por el usuario: `'Matutino'`, `'Intermedio'`, `'Vespertino'` o cadena vacía. |
+| `errorLog` | `string \| null` | `null` | Mensaje del último error JavaScript no manejado capturado por el listener global `window.addEventListener('error', ...)`. Se muestra en un banner rojo en la parte superior de la página. |
 
 ---
 

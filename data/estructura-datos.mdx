@@ -287,7 +287,7 @@ export interface SummaryPayload {
 
 ### `SuggestionWord` y `SuggestionHighlight`
 
-Tipos auxiliares para datos de nube de palabras y citas destacadas. Definidos en `transport.ts` pero usados principalmente para tipar respuestas de la API interna de análisis.
+Tipos auxiliares para datos de nube de palabras y citas destacadas. Definidos en `transport.ts`; se usan para tipar los subarreglos `wordCloud` y `highlights` dentro de `SummaryPayload`.
 
 ```typescript
 export interface SuggestionWord {
@@ -364,15 +364,15 @@ export interface SurveyRecord {
 
 ## Tipos de paradas y rutas
 
-Estas formas de objeto no están definidas como interfaces TypeScript con nombre en el repositorio, pero sí describen exactamente el esquema que el servidor serializa y pasa al componente `PublicMapPage` desde `web/app/mapa-demanda/page.tsx`.
+Estas formas de objeto están definidas como interfaces TypeScript con nombre en `web/components/maps/PublicStopsMap.tsx`. `web/app/mapa-demanda/page.tsx` construye los objetos y los pasa al componente `PublicMapPage`, que a su vez los importa de `PublicStopsMap.tsx`.
 
 ### `PublicStop`
 
-Subconjunto sanitizado de cada entrada en `web/public/data/paradas.json`. La página `/mapa-demanda` aplica un `.map()` que selecciona **exclusivamente** estos campos antes de pasar los datos al cliente.
+Subconjunto sanitizado de cada entrada en `web/public/data/paradas.json`. La página `/mapa-demanda` aplica un `.map()` que selecciona **exclusivamente** estos campos antes de pasar los datos al cliente. Tipo definido en `web/components/maps/PublicStopsMap.tsx`.
 
 ```typescript
-// Forma inferida desde mapa-demanda/page.tsx
-interface PublicStop {
+// web/components/maps/PublicStopsMap.tsx
+export interface PublicStop {
   id: string;
   name: string;
   lat: number;
@@ -415,14 +415,14 @@ interface PublicStop {
 
 ### `PublicRoute`
 
-Objeto de ruta tal como se lee de `web/public/data/custom_routes.json` y se pasa al cliente. El archivo raíz es un arreglo de estas rutas.
+Objeto de ruta tal como se lee de `web/public/data/custom_routes.json` y se pasa al cliente. El archivo raíz es un arreglo de estas rutas. Tipo definido en `web/components/maps/PublicStopsMap.tsx`.
 
 ```typescript
-// Forma inferida desde mapa-demanda/page.tsx y custom_routes.json
-interface PublicRoute {
+// web/components/maps/PublicStopsMap.tsx
+export interface PublicRoute {
   id: string;
   name: string;
-  description: string;
+  description?: string;
   color: string;
   points: [number, number][];
 }
@@ -436,8 +436,8 @@ interface PublicRoute {
   Nombre legible de la ruta. Ejemplos: `"Centro → UNRC vía Corredor 2000"`, `"La Mesa → UNRC vía Camino Verde"`.
 </ResponseField>
 
-<ResponseField name="description" type="string" required>
-  Descripción de la ruta incluyendo los tramos principales, distancia y tiempo estimado. Ejemplo: `"Av. Constitución (Centro) → Blvd. Paseo de los Héroes → Corredor 2000 → UNRC. 39.9 km, ~72 min."`.
+<ResponseField name="description" type="string">
+  Descripción de la ruta incluyendo los tramos principales, distancia y tiempo estimado. Campo opcional. Ejemplo: `"Av. Constitución (Centro) → Blvd. Paseo de los Héroes → Corredor 2000 → UNRC. 39.9 km, ~72 min."`.
 </ResponseField>
 
 <ResponseField name="color" type="string" required>

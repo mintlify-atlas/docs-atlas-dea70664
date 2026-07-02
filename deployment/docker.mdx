@@ -54,7 +54,7 @@ networks:
 
 Docker comprueba la salud del contenedor llamando al endpoint `/api/health` cada 30 segundos. Si el servidor responde con HTTP 200, el contenedor se marca como `healthy`; de lo contrario, Docker reintenta hasta 3 veces (timeout de 10 s por intento) antes de marcarlo como `unhealthy`.
 
-```
+```text
 interval: 30s  →  se verifica cada 30 segundos
 timeout:  10s  →  la comprobación se cancela si tarda más de 10 s
 retries:   3   →  3 fallos consecutivos marcan el contenedor como unhealthy

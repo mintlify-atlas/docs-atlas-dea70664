@@ -4,7 +4,7 @@ sidebarTitle: "Datos Públicos"
 description: "Referencia de los archivos de datos públicos de Transporte Tijuana: paradas.json, custom_routes.json, summary.json, map_points.json y public_points.csv."
 ---
 
-Todos los datos del proyecto Transporte Tijuana se publican como archivos estáticos servidos directamente por la aplicación Next.js. No se requiere API key, token de autenticación ni registro previo para acceder a ellos. Los archivos están disponibles en dos rutas públicas: `/data/` para los JSON de operación y `/public/downloads/` para los archivos de descarga masiva.
+Todos los datos del proyecto Transporte Tijuana se publican como archivos estáticos servidos directamente por la aplicación Next.js. No se requiere API key, token de autenticación ni registro previo para acceder a ellos. Los archivos están disponibles en dos rutas públicas: `/data/` para los JSON de operación y `/downloads/` para los archivos de descarga masiva.
 
 <Note>
   Estos archivos son **activos estáticos incluidos en el build de Next.js** (`public/data/` y `public/downloads/`). Se sirven desde el CDN de Vercel con cabeceras de caché estándar. No existe ningún endpoint de API dinámico — una petición `GET` a la URL es suficiente para obtener el archivo completo.

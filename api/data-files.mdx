@@ -176,6 +176,22 @@ console.log(summary.series.turnos[0]);         // { Categoria: "Matutino", Canti
   Fecha y hora de generación del archivo en formato ISO 8601 con zona horaria. Ejemplo: `"2026-04-06T08:20:24.869905+00:00"`.
 </ResponseField>
 
+<ResponseField name="siteUrl" type="string" required>
+  URL pública del sitio de transparencia. Ejemplo: `"https://transporte.tijuana.cloud"`.
+</ResponseField>
+
+<ResponseField name="qrUrl" type="string" required>
+  URL incluida en el código QR del reporte impreso. Actualmente coincide con `siteUrl`. Ejemplo: `"https://transporte.tijuana.cloud"`.
+</ResponseField>
+
+<ResponseField name="institution" type="string" required>
+  Nombre corto de la institución. Ejemplo: `"Universidad Nacional Rosario Castellanos"`.
+</ResponseField>
+
+<ResponseField name="reportSubtitle" type="string" required>
+  Subtítulo del reporte. Ejemplo: `"Analisis territorial, operativo y de sugerencias estudiantiles"`.
+</ResponseField>
+
 <ResponseField name="author" type="object" required>
   Información del autor del reporte.
 
@@ -206,6 +222,10 @@ console.log(summary.series.turnos[0]);         // { Categoria: "Matutino", Canti
       Etiqueta descriptiva del hosting. Ejemplo: `"Sitio hosteado por Tijuana Cloud"`.
     </ResponseField>
   </Expandable>
+</ResponseField>
+
+<ResponseField name="methodology" type="string[]" required>
+  Lista de notas metodológicas sobre el procesamiento de los datos. Describe las decisiones de anonimización, el tratamiento de coordenadas con jitter y qué información fue excluida de la publicación. Ejemplo de primer elemento: `"La base original se conserva para analisis interno y la publicacion web solo usa datos anonimizados."`.
 </ResponseField>
 
 <ResponseField name="downloads" type="object" required>
@@ -259,6 +279,9 @@ console.log(summary.series.turnos[0]);         // { Categoria: "Matutino", Canti
     <ResponseField name="count" type="number" required>
       Número de puntos incluidos en el mapa público. Ejemplo: `190`.
     </ResponseField>
+    <ResponseField name="center" type="[number, number]" required>
+      Coordenadas del centroide calculado sobre todos los puntos del mapa, como par `[lat, lng]`. Ejemplo: `[32.464653, -116.924751]`.
+    </ResponseField>
   </Expandable>
 </ResponseField>
 
@@ -296,6 +319,10 @@ console.log(summary.series.turnos[0]);         // { Categoria: "Matutino", Canti
   Análisis de las sugerencias abiertas de los estudiantes.
 
   <Expandable title="Campos de suggestions">
+    <ResponseField name="totalComments" type="number" required>
+      Total de respuestas de la encuesta que incluyen texto libre en el campo de sugerencias. Ejemplo: `146`.
+    </ResponseField>
+
     <ResponseField name="fareSummary" type="string" required>
       Resumen en texto de los montos de tarifa más sugeridos. Ejemplo: `"Los montos mas repetidos se concentran en 15 pesos (13), 10 pesos (10), 18 pesos (9)."`.
     </ResponseField>
@@ -310,6 +337,9 @@ console.log(summary.series.turnos[0]);         // { Categoria: "Matutino", Canti
         <ResponseField name="count" type="number" required>
           Número de comentarios que mencionan este tema. Ejemplo: `55`.
         </ResponseField>
+        <ResponseField name="percentage" type="number" required>
+          Porcentaje de comentarios que mencionan este tema sobre el total de comentarios con texto. Ejemplo: `37.67`.
+        </ResponseField>
       </Expandable>
     </ResponseField>
 
@@ -322,6 +352,22 @@ console.log(summary.series.turnos[0]);         // { Categoria: "Matutino", Canti
         </ResponseField>
         <ResponseField name="count" type="number" required>
           Número de estudiantes que sugirieron este monto. Ejemplo: `13`.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="wordCloud" type="array" required>
+      Palabras más frecuentes en las sugerencias, con peso normalizado para visualización en nube de palabras.
+
+      <Expandable title="Campos de cada entrada de wordCloud">
+        <ResponseField name="text" type="string" required>
+          Palabra o término. Ejemplo: `"Transporte"`.
+        </ResponseField>
+        <ResponseField name="count" type="number" required>
+          Número de apariciones en los comentarios. Ejemplo: `42`.
+        </ResponseField>
+        <ResponseField name="weight" type="number" required>
+          Peso normalizado para renderizado de la nube. Ejemplo: `3.5`.
         </ResponseField>
       </Expandable>
     </ResponseField>
