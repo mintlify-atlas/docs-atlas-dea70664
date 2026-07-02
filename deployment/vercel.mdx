@@ -1,0 +1,97 @@
+---
+title: "Despliegue en Vercel: configuración del proyecto Next.js"
+sidebarTitle: "Vercel"
+description: "Cómo desplegar Transporte Tijuana en Vercel con integración GitHub automática. Configuración del Root Directory, builds de producción y dominio oficial."
+---
+
+Transporte Tijuana está desplegado en Vercel mediante la integración nativa con GitHub, lo que habilita un pipeline de CI/CD completamente automático: cada push a la rama principal genera una nueva build de producción sin intervención manual. El sitio oficial se puede visitar en [transporte-unrc.vercel.app](https://transporte-unrc.vercel.app).
+
+## Estructura del repositorio y Root Directory
+
+El repositorio tiene la siguiente organización de alto nivel:
+
+```
+.
+├── web/          ← proyecto Next.js (este es el Root Directory)
+│   ├── app/
+│   ├── components/
+│   ├── public/
+│   └── next.config.ts
+└── README.md
+```
+
+Dado que el código Next.js vive en el subdirectorio `web/` y no en la raíz del repositorio, **es obligatorio configurar el Root Directory en Vercel**. Si se omite este paso, Vercel no detecta el framework correctamente y el despliegue falla.
+
+## Output standalone
+
+El archivo `next.config.ts` incluye la opción `output: "standalone"`:
+
+```typescript
+const nextConfig: NextConfig = {
+  output: "standalone",
+  // ...
+};
+```
+
+Esta opción le indica a Next.js que genere un directorio `.next/standalone` con un servidor Node.js autocontenido y todas sus dependencias copiadas. Aunque esta configuración es especialmente relevante para el despliegue con Docker, Vercel la respeta sin problemas y la ignora en favor de su propia infraestructura serverless.
+
+## Variables de entorno
+
+No se requiere definir ninguna variable de entorno en el panel de Vercel. Todos los datos del sitio (paradas, rutas, resumen estadístico) son archivos JSON estáticos incluidos en `web/public/data/` y se sirven junto con el build. No existe ningún backend ni base de datos externa.
+
+## Cabeceras de seguridad
+
+El archivo `next.config.ts` aplica las siguientes cabeceras HTTP a **todas las rutas** (`/(.*)`):
+
+| Cabecera | Valor | Propósito |
+|---|---|---|
+| `X-Frame-Options` | `DENY` | Previene ataques de clickjacking |
+| `X-Content-Type-Options` | `nosniff` | Evita el MIME-type sniffing |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Limita la información del referrer |
+| `Permissions-Policy` | `geolocation=(self)` | Restringe la API de geolocalización al mismo origen |
+
+Vercel inyecta estas cabeceras en cada respuesta HTTP sin configuración adicional en el dashboard.
+
+## Redirección de raíz
+
+La ruta `/` redirige automáticamente a `/mapa-demanda` con una redirección no permanente (HTTP 302), definida en `next.config.ts`:
+
+```typescript
+async redirects() {
+  return [
+    { source: "/", destination: "/mapa-demanda", permanent: false },
+  ];
+},
+```
+
+## Pasos para desplegar
+
+<Steps>
+  <Step title="Hacer fork o clonar el repositorio">
+    Haz fork de `danitocsc/transporte-unrc-web-public` en tu cuenta de GitHub, o clónalo directamente si ya tienes acceso de escritura. Vercel necesita leer el repositorio a través de la integración de GitHub.
+  </Step>
+
+  <Step title="Importar el proyecto en el dashboard de Vercel">
+    Inicia sesión en [vercel.com](https://vercel.com), haz clic en **Add New → Project** y selecciona el repositorio recién bifurcado o conectado.
+  </Step>
+
+  <Step title="Configurar el Root Directory como web/">
+    En la pantalla de configuración del proyecto, despliega la sección **Root Directory** y escribe `web`. Este paso es **crítico**: sin él, Vercel apunta a la raíz del repositorio donde no hay ningún proyecto Next.js.
+
+    <Warning>
+      Si omites este paso, el build fallará con un error de framework no detectado. Siempre verifica que el Root Directory sea `web/` antes de hacer clic en Deploy.
+    </Warning>
+  </Step>
+
+  <Step title="Desplegar">
+    Haz clic en **Deploy**. Vercel detecta Next.js automáticamente, ejecuta `next build` y publica el resultado. No es necesario modificar el Build Command ni el Output Directory — Vercel los infiere del framework.
+  </Step>
+
+  <Step title="Visitar el sitio desplegado">
+    Una vez finalizado el build, Vercel proporciona una URL única del tipo `*.vercel.app`. El dominio oficial del proyecto es [transporte-unrc.vercel.app](https://transporte-unrc.vercel.app). Cada nuevo push a la rama principal actualizará el despliegue automáticamente.
+  </Step>
+</Steps>
+
+<Note>
+  Las ramas distintas a la principal generan **Preview Deployments** con URLs temporales, lo que permite revisar cambios antes de que lleguen a producción.
+</Note>

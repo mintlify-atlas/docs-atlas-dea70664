@@ -1,0 +1,181 @@
+---
+title: "Pipeline de Datos: de encuesta a mapa interactivo"
+sidebarTitle: "Pipeline"
+description: "El flujo completo de Transporte Tijuana: Google Forms → Python (pandas, geopy, fpdf2) → JSON estáticos → Next.js 16 SSR → visualización con MapLibre y Recharts."
+---
+
+El pipeline de datos de Transporte Tijuana transforma 192 respuestas de encuesta —con direcciones abiertas y campos estructurados— en un sitio web interactivo que muestra rutas piloto, estadísticas y un mapa de demanda completamente anonimizado. El flujo atraviesa cuatro etapas: recolección, procesamiento en Python, análisis logístico espacial y visualización con Next.js.
+
+<Note>
+  Los scripts de procesamiento Python son herramientas internas de análisis y **no están incluidos en este repositorio público**. Solo los artefactos de salida —los archivos JSON y el PDF— se publican en `web/public/data/` y `web/public/downloads/`. Esta página documenta el pipeline completo para fines de transparencia metodológica.
+</Note>
+
+---
+
+<Steps>
+
+### Recolección
+
+La encuesta se distribuyó a los estudiantes de UNRC Unidad Tijuana a través de **Google Forms**. El formulario combinaba campos estructurados con preguntas de respuesta abierta:
+
+**Campos estructurados:**
+- Turno de asistencia (`Matutino`, `Intermedio`, `Vespertino`)
+- Días de asistencia (`Lunes a Miercoles`, `Jueves a Sabado`, `Todos los días`)
+- Licenciatura
+
+**Campos abiertos:**
+- Dirección o referencia de origen (colonia, calle, punto de referencia)
+- Sugerencias para el servicio de transporte (tarifa, horarios, rutas)
+
+Al cierre del período de recolección se obtuvieron **192 respuestas totales**. La distribución por turno fue: Matutino (96, 50 %), Intermedio (53, 27.6 %) y Vespertino (42, 21.9 %). Los estudiantes provenían de **70 colonias distintas** de la zona metropolitana de Tijuana.
+
+---
+
+### Procesamiento Python
+
+Las respuestas crudas del formulario se procesaron con un script Python privado que produce todos los archivos estáticos que consume el sitio web.
+
+**Herramientas utilizadas:**
+
+| Librería | Versión | Uso |
+|---|---|---|
+| `pandas` | 3.12 | Limpieza, normalización y agregación de la hoja de cálculo exportada de Google Forms |
+| `geopy` / Nominatim | — | Geocodificación automática de los campos de dirección abiertos |
+| `fpdf2` | — | Generación automática del reporte en PDF con portada, tablas y análisis |
+| `matplotlib` | — | Gráficas estadísticas embebidas en el PDF |
+
+**Proceso detallado:**
+
+1. **Limpieza con pandas**: se normalizan los valores de turno y días, se estandarizan los nombres de colonias y se identifican respuestas incompletas o duplicadas.
+
+2. **Geocodificación con Geopy/Nominatim**: cada respuesta con una dirección legible (por ejemplo `"Colonia Natura, Tijuana"`) se convierte en coordenadas `lat` / `lng` reales mediante consultas a la API de Nominatim. El campo `fuente_coordenada_publica` en el output registra el proveedor utilizado.
+
+3. **Aplicación de jitter**: las coordenadas reales se desplazan aleatoriamente unos metros antes de escribirse en los archivos de salida, generando `lat_publica` y `lon_publica`. Esto protege los domicilios exactos.
+
+4. **Generación de PDF con fpdf2**: el script construye el reporte en PDF con estadísticas, gráficas generadas por matplotlib, mapas de referencia y un código QR que apunta al sitio web.
+
+**Artefactos de salida:**
+
+```
+web/public/data/
+├── summary.json        # Métricas completas, series estadísticas y sugerencias
+├── map_points.json     # Puntos de demanda anonimizados (PublicPoint[])
+├── paradas.json        # Paradas piloto con metadatos de ruta
+└── custom_routes.json  # Trazados de las rutas piloto
+
+web/public/downloads/
+├── reporte-demanda-transporte.pdf  # Reporte oficial en PDF
+└── public_points.csv               # Dataset público de puntos anonimizados
+```
+
+De las 192 respuestas originales, **190 pudieron ser geocodificadas** exitosamente, representando un 98.96 % de cobertura.
+
+---
+
+### Análisis Logístico
+
+Con las 190 ubicaciones geocodificadas, se realizó un análisis espacial para diseñar las rutas piloto:
+
+**Metodología:**
+
+1. **Clustering espacial**: se agruparon los puntos de demanda para identificar las zonas de mayor concentración de estudiantes y definir ubicaciones óptimas de paradas, priorizando puntos de referencia peatonal existentes (puentes peatonales, tiendas, intersecciones conocidas).
+
+2. **Diseño de rutas**: partiendo de los clústeres, se trazaron rutas sobre vialidades reales considerando los tiempos de viaje estimados, la conectividad con el Blvd. Corredor 2000 y la entrada de la universidad.
+
+**Resultado: 2 rutas piloto que cubren los 190 estudiantes geolocalizados.**
+
+#### Ruta 1 — Centro: UNRC vía Corredor 2000
+
+- **Color en mapa:** `#0011ff`
+- **Cobertura:** 107 estudiantes
+- **Desglose por turno:** Matutino (49), Intermedio (32), Vespertino (26)
+- **Tramo:** Av. Constitución (Centro) → Blvd. Paseo de los Héroes → Corredor 2000 → UNRC
+- **Distancia estimada:** 39.9 km · ~72 min
+- **Paradas representativas:** 01 Sitio Azul y Blanco, 13 Plaza Paseo 2000, 14 Puente Peatonal Real de San Francisco / Plaza Oasis, 17 Parada Sendero
+- **Horarios de salida propuestos:** 5:30 am (Matutino), 9:30 am (Intermedio), 1:30 pm (Vespertino)
+
+#### Ruta 2 — La Mesa: UNRC vía Camino Verde
+
+- **Color en mapa:** `#ff9500`
+- **Cobertura:** 83 estudiantes
+- **Desglose por turno:** Matutino (47), Intermedio (21), Vespertino (15)
+- **Tramo:** Blvd. Díaz Ordaz (La Mesa) → Lomas del Valle → Camino Verde → UNRC
+- **Distancia estimada:** 37.3 km · ~59 min
+- **Paradas representativas:** 01 Calzapato Carrousel, 14 Mitote, 17 Oxxo Monte Bello, 22 El Florido Natura
+- **Horarios de salida propuestos:** 5:30 am (Matutino), 9:30 am (Intermedio), 1:30 pm (Vespertino)
+
+---
+
+### Visualización Next.js
+
+Los archivos JSON generados en las etapas anteriores se colocan directamente en `web/public/data/` y se sirven como datos estáticos. Next.js 16 los lee en el servidor en tiempo de petición y los pasa a los componentes de React.
+
+**Lectura de datos del servidor:**
+
+La función `loadSiteData()` en `web/lib/site-data.ts` lee `summary.json` y `map_points.json` concurrentemente usando la API `fs/promises` de Node.js:
+
+```typescript
+// web/lib/site-data.ts
+import { promises as fs } from "node:fs";
+import path from "node:path";
+
+const SUMMARY_PATH = path.join(process.cwd(), "public", "data", "summary.json");
+const MAP_PATH     = path.join(process.cwd(), "public", "data", "map_points.json");
+
+export async function loadSiteData(): Promise<{
+  summary: SummaryPayload;
+  map: MapPayload;
+}> {
+  const [summary, map] = await Promise.all([
+    readJsonFile<SummaryPayload>(SUMMARY_PATH),
+    readJsonFile<MapPayload>(MAP_PATH),
+  ]);
+  return { summary, map };
+}
+```
+
+**Comportamiento de renderizado por ruta:**
+
+| Ruta | Estrategia | Detalle |
+|---|---|---|
+| `/informe` | SSR dinámico (por defecto) | Llama a `loadSiteData()` en cada petición; renderiza métricas, gráficas, mapa de calor y testimonios |
+| `/mapa-demanda` | `force-dynamic` | Lee `paradas.json` y `custom_routes.json` con `readFileSync` en cada petición; sanitiza los campos antes de pasar al cliente |
+
+**Stack de visualización:**
+
+| Librería | Uso en el sitio |
+|---|---|
+| **MapLibre GL JS** | Renderizado del mapa vectorial acelerado por hardware en `/mapa-demanda`; muestra las polilíneas de rutas y los marcadores de paradas |
+| **Recharts** | Gráficas interactivas de barras y pastel para las series de turnos, días y colonias en `/informe` |
+| **React-Leaflet + Leaflet.heat** | Capa de mapa de calor (heatmap) sobre el mapa de demanda en `/informe`, mostrando densidad de puntos sin revelar ubicaciones individuales |
+
+**Despliegue:**
+
+El sitio se despliega automáticamente en **Vercel** a través de la integración con GitHub. El directorio raíz del proyecto para el despliegue es `web/`. El dominio oficial es [transporte-unrc.vercel.app](https://transporte-unrc.vercel.app).
+
+</Steps>
+
+---
+
+## Resumen del flujo de datos
+
+```
+Google Forms (192 respuestas)
+        │
+        ▼
+Python interno (pandas + geopy + fpdf2 + matplotlib)
+        │
+        ├── summary.json        → /informe (SSR, métricas + gráficas)
+        ├── map_points.json     → /informe (heatmap MapLibre/Leaflet)
+        ├── paradas.json        → /mapa-demanda (paradas sanitizadas)
+        ├── custom_routes.json  → /mapa-demanda (polilíneas MapLibre)
+        ├── public_points.csv   → descarga pública
+        └── reporte PDF         → descarga pública
+                │
+                ▼
+        Next.js 16 SSR (Vercel)
+                │
+                ▼
+        Navegador del visitante
+        (Recharts + MapLibre GL JS + Leaflet.heat)
+```

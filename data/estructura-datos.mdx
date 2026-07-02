@@ -1,0 +1,449 @@
+---
+title: "Estructura de Datos: esquemas JSON del sistema de transporte"
+sidebarTitle: "Estructura de Datos"
+description: "Documentación de los esquemas de datos de Transporte Tijuana: PublicPoint, MapPayload, SummaryPayload, SeriesRow, PublicStop y PublicRoute con sus campos y tipos."
+---
+
+El sistema de Transporte Tijuana maneja varios tipos de datos que se mueven desde la encuesta original hasta la visualización pública. Esta página documenta cada interfaz TypeScript definida en `web/types/transport.ts`, así como las formas de objeto que se leen en tiempo de servidor para `/mapa-demanda`. Comprender estos esquemas es esencial para quienes deseen auditar la metodología, reutilizar los archivos JSON publicados, o contribuir al proyecto.
+
+---
+
+## Tipos públicos
+
+Los tipos públicos son los que se serializan en los archivos JSON dentro de `web/public/data/` y se entregan al cliente. Ninguno de ellos contiene información de identificación personal.
+
+---
+
+### `Turno`
+
+Unión de cadena que representa los tres turnos académicos en UNRC Unidad Tijuana.
+
+```typescript
+export type Turno = 'Matutino' | 'Intermedio' | 'Vespertino';
+```
+
+| Valor | Descripción |
+|---|---|
+| `'Matutino'` | Turno de mañana |
+| `'Intermedio'` | Turno de medio día |
+| `'Vespertino'` | Turno de tarde |
+
+---
+
+### `PublicPoint`
+
+Un punto de demanda anonimizado que representa la ubicación de origen de un estudiante. Las coordenadas publicadas han sido desplazadas aleatoriamente (jitter) respecto a la ubicación real para proteger domicilios exactos. Este tipo llena el arreglo `points` dentro de `MapPayload`.
+
+```typescript
+export interface PublicPoint {
+  punto_id: string;
+  colonia: string;
+  turno: string;
+  dias: string;
+  licenciatura: string;
+  lat_publica: number;
+  lon_publica: number;
+  fuente_coordenada_publica: string;
+  sugerencia_publica: string;
+}
+```
+
+<ResponseField name="punto_id" type="string" required>
+  Identificador único del punto. Generado durante el procesamiento Python; no corresponde a ninguna matrícula ni ID de estudiante.
+</ResponseField>
+
+<ResponseField name="colonia" type="string" required>
+  Colonia de origen del estudiante, tal como fue normalizada durante el procesamiento. Ejemplo: `"Natura"`, `"Delicias"`, `"Centro"`.
+</ResponseField>
+
+<ResponseField name="turno" type="string" required>
+  Turno de asistencia declarado por el estudiante. Aunque puede contener cualquier cadena por legibilidad, los valores canónicos son `"Matutino"`, `"Intermedio"` y `"Vespertino"` (ver tipo `Turno`).
+</ResponseField>
+
+<ResponseField name="dias" type="string" required>
+  Días de asistencia a clases. Valores comunes: `"Lunes a Miercoles"`, `"Jueves a Sabado"`, `"Todos los días"`.
+</ResponseField>
+
+<ResponseField name="licenciatura" type="string" required>
+  Nombre de la carrera que cursa el estudiante, tal como fue capturado en la encuesta.
+</ResponseField>
+
+<ResponseField name="lat_publica" type="number" required>
+  Latitud del punto de origen, desplazada aleatoriamente unos metros respecto a la coordenada real del domicilio. Rango aproximado para el área metropolitana de Tijuana: `32.35` – `32.55`.
+</ResponseField>
+
+<ResponseField name="lon_publica" type="number" required>
+  Longitud del punto de origen, desplazada aleatoriamente. Rango aproximado: `-117.10` – `-116.80`.
+</ResponseField>
+
+<ResponseField name="fuente_coordenada_publica" type="string" required>
+  Fuente del proceso de geocodificación. Indica el proveedor utilizado para convertir la dirección a coordenadas (por ejemplo, `"nominatim"`), **no** la cadena de dirección original.
+</ResponseField>
+
+<ResponseField name="sugerencia_publica" type="string" required>
+  Texto libre de la sugerencia del estudiante, tal como fue capturado en la encuesta. Puede estar vacío (`""`). Este campo se publica sin redacción adicional; los estudiantes enviaron sus propias palabras de forma voluntaria.
+</ResponseField>
+
+---
+
+### `MapPayload`
+
+Carga útil completa del mapa de demanda. Se lee desde `web/public/data/map_points.json` mediante `loadSiteData()` y se pasa al componente `DashboardMapLoader` en el servidor.
+
+```typescript
+export interface MapPayload {
+  generatedAt: string;
+  center: [number, number];
+  focusBounds: [[number, number], [number, number]];
+  points: PublicPoint[];
+}
+```
+
+<ResponseField name="generatedAt" type="string" required>
+  Fecha y hora en formato ISO 8601 en que se generó el archivo. Ejemplo: `"2026-04-06T08:20:24.869905+00:00"`.
+</ResponseField>
+
+<ResponseField name="center" type="[number, number]" required>
+  Coordenada central del mapa como tupla `[lat, lng]`. El mapa se inicializa centrado en este punto. Ejemplo real: `[32.464653, -116.924751]`.
+</ResponseField>
+
+<ResponseField name="focusBounds" type="[[number, number], [number, number]]" required>
+  Límites geográficos de interés como tupla de dos esquinas `[[latSW, lngSW], [latNE, lngNE]]`. Usado para ajustar el zoom inicial al área con datos.
+</ResponseField>
+
+<ResponseField name="points" type="PublicPoint[]" required>
+  Arreglo de todos los puntos de demanda anonimizados. En la generación actual contiene **190** puntos (el 98.96 % de las 192 respuestas que pudieron ser geocodificadas).
+</ResponseField>
+
+---
+
+### `SeriesRow`
+
+Fila de datos agregados para una categoría dentro de una serie estadística. Se usa en las tres series de `SummaryPayload`: turnos, días y colonias.
+
+```typescript
+export interface SeriesRow {
+  Categoria: string;
+  Cantidad: number;
+  Porcentaje: number;
+  [key: string]: string | number;
+}
+```
+
+<ResponseField name="Categoria" type="string" required>
+  Etiqueta de la categoría. Ejemplos: `"Matutino"`, `"Lunes a Miercoles"`, `"Natura"`.
+</ResponseField>
+
+<ResponseField name="Cantidad" type="number" required>
+  Número absoluto de estudiantes que pertenecen a esta categoría.
+</ResponseField>
+
+<ResponseField name="Porcentaje" type="number" required>
+  Porcentaje que representa esta categoría sobre el total de respuestas. Se calcula sobre `metrics.totalResponses` (192 en la generación actual).
+</ResponseField>
+
+---
+
+### `SummaryPayload`
+
+Carga útil completa del reporte. Se lee desde `web/public/data/summary.json`. Es el objeto más rico del sistema y alimenta prácticamente toda la página `/informe`.
+
+```typescript
+export interface SummaryPayload {
+  recipientInstitution: string;
+  reportTitle: string;
+  generatedAt: string;
+  author: { name: string; email: string; [k: string]: string };
+  hosting: { brand: string; url: string; logo: string; label: string; [k: string]: string };
+  downloads: { pdf: string; csv: string; [k: string]: string };
+  metrics: { ... };
+  map: { count: number; [k: string]: unknown };
+  series: { turnos: SeriesRow[]; dias: SeriesRow[]; colonias: SeriesRow[]; [k: string]: SeriesRow[] };
+  suggestions: { ... };
+  [key: string]: unknown;
+}
+```
+
+<Expandable title="Campos raíz">
+
+<ResponseField name="recipientInstitution" type="string" required>
+  Nombre completo de la institución receptora del reporte. Ejemplo: `"Universidad Nacional Rosario Castellanos Unidad Tijuana"`.
+</ResponseField>
+
+<ResponseField name="reportTitle" type="string" required>
+  Título del reporte tal como aparece en la portada. Ejemplo: `"Reporte de demanda de transporte estudiantil"`.
+</ResponseField>
+
+<ResponseField name="generatedAt" type="string" required>
+  Fecha y hora de generación en formato ISO 8601.
+</ResponseField>
+
+<ResponseField name="author" type="object" required>
+  Objeto con los datos del autor del reporte.
+
+  - `name` — Nombre completo. Ejemplo: `"Daniel Cruz"`.
+  - `email` — Correo de contacto. Ejemplo: `"daniel.cruz@tijuana.cloud"`.
+</ResponseField>
+
+<ResponseField name="hosting" type="object" required>
+  Información del proveedor de hospedaje del sitio.
+
+  - `brand` — Nombre de la marca. Ejemplo: `"Tijuana Cloud"`.
+  - `url` — URL del proveedor. Ejemplo: `"https://tijuana.cloud"`.
+  - `logo` — Ruta relativa al logo. Ejemplo: `"/brand/tijuana-cloud-logo.png"`.
+  - `label` — Texto descriptivo. Ejemplo: `"Sitio hosteado por Tijuana Cloud"`.
+</ResponseField>
+
+<ResponseField name="downloads" type="object" required>
+  Rutas de descarga de los archivos publicados.
+
+  - `pdf` — Ruta al reporte PDF. Ejemplo: `"/downloads/reporte-demanda-transporte.pdf"`.
+  - `csv` — Ruta al dataset CSV de puntos públicos. Ejemplo: `"/downloads/public_points.csv"`.
+</ResponseField>
+
+</Expandable>
+
+<Expandable title="metrics">
+
+<ResponseField name="metrics.totalResponses" type="number" required>
+  Total de respuestas a la encuesta. Valor actual: `192`.
+</ResponseField>
+
+<ResponseField name="metrics.geolocated" type="number" required>
+  Número de respuestas que pudieron ser geocodificadas exitosamente. Valor actual: `190`.
+</ResponseField>
+
+<ResponseField name="metrics.geolocatedPct" type="number" required>
+  Porcentaje de geocodificación exitosa. Valor actual: `98.96`.
+</ResponseField>
+
+<ResponseField name="metrics.comments" type="number" required>
+  Número de estudiantes que incluyeron una sugerencia en texto libre. Valor actual: `146`.
+</ResponseField>
+
+<ResponseField name="metrics.commentsPct" type="number" required>
+  Porcentaje de estudiantes que dejaron sugerencias. Valor actual: `76.04`.
+</ResponseField>
+
+<ResponseField name="metrics.uniqueColonias" type="number" required>
+  Número de colonias únicas de origen identificadas. Valor actual: `70`.
+</ResponseField>
+
+<ResponseField name="metrics.topColonia" type="string" required>
+  Nombre de la colonia con mayor número de estudiantes. Valor actual: `"Natura"`.
+</ResponseField>
+
+<ResponseField name="metrics.topTurno" type="string" required>
+  Turno con mayor número de estudiantes. Valor actual: `"Matutino"`.
+</ResponseField>
+
+</Expandable>
+
+<Expandable title="map">
+
+<ResponseField name="map.count" type="number" required>
+  Número de puntos que se renderizan en el mapa de demanda. Valor actual: `190`.
+</ResponseField>
+
+</Expandable>
+
+<Expandable title="series">
+
+<ResponseField name="series.turnos" type="SeriesRow[]" required>
+  Distribución de estudiantes por turno. Contiene las categorías `"Matutino"` (96, 50 %), `"Intermedio"` (53, 27.6 %) y `"Vespertino"` (42, 21.9 %), entre otros.
+</ResponseField>
+
+<ResponseField name="series.dias" type="SeriesRow[]" required>
+  Distribución por días de asistencia. Categorías: `"Lunes a Miercoles"` (94, 48.9 %), `"Jueves a Sabado"` (68, 35.4 %), `"Todos los días"` (30, 15.6 %).
+</ResponseField>
+
+<ResponseField name="series.colonias" type="SeriesRow[]" required>
+  Distribución por colonia de origen. Las 20 colonias más frecuentes están incluidas, encabezadas por Natura (30 estudiantes, 15.6 %).
+</ResponseField>
+
+</Expandable>
+
+<Expandable title="suggestions">
+
+<ResponseField name="suggestions.fareSummary" type="string" required>
+  Resumen en texto de las tarifas más mencionadas. Ejemplo: `"Los montos mas repetidos se concentran en 15 pesos (13), 10 pesos (10), 18 pesos (9)."`.
+</ResponseField>
+
+<ResponseField name="suggestions.themes" type="array" required>
+  Arreglo de temas recurrentes en las sugerencias. Cada elemento tiene `label` (string), `count` (number) e `icon` (string). Ejemplo de tema: `{ label: "Tarifa estudiantil / precio justo", count: 55 }`.
+</ResponseField>
+
+<ResponseField name="suggestions.topFareValues" type="array" required>
+  Las tarifas más votadas por los estudiantes. Cada elemento tiene `value` (número de pesos) y `count` (cuántos estudiantes lo mencionaron). Top actual: $15 (13 menciones), $10 (10 menciones), $18 (9 menciones).
+</ResponseField>
+
+<ResponseField name="suggestions.highlights" type="array" required>
+  Citas textuales seleccionadas de las sugerencias estudiantiles. Cada elemento tiene `text` (string con la cita), `colonia` (string) y `turno` (string). Ningún dato de identidad acompaña a la cita.
+</ResponseField>
+
+</Expandable>
+
+---
+
+### `SuggestionWord` y `SuggestionHighlight`
+
+Tipos auxiliares para datos de nube de palabras y citas destacadas. Definidos en `transport.ts` pero usados principalmente para tipar respuestas de la API interna de análisis.
+
+```typescript
+export interface SuggestionWord {
+  text: string;
+  weight: number;
+  [k: string]: string | number;
+}
+
+export interface SuggestionHighlight {
+  text: string;
+  colonia: string;
+  turno: string;
+  [k: string]: string;
+}
+```
+
+---
+
+## Tipo interno (no público)
+
+### `SurveyRecord`
+
+<Warning>
+  Este tipo representa la estructura del dataset interno de procesamiento. **Nunca se serializa a ningún archivo en `web/public/`** y nunca se expone a través de ninguna ruta o API del sitio. Su única función es tipar los datos durante el análisis en Python y en el procesamiento interno.
+</Warning>
+
+```typescript
+export interface SurveyRecord {
+  matricula: string;
+  turno: Turno | null;
+  dias_asistencia: string | null;
+  licenciatura: string | null;
+  lugar_origen: string | null;
+  lat: number | null;
+  lng: number | null;
+  // Campos futuros (opcionales)
+  hora_toma_transporte?: string;
+  tipo_transporte?: string;
+  tiempo_trayecto?: string;
+  hora_ideal_parada?: string;
+  preferencia_servicio?: string;
+}
+```
+
+<ResponseField name="matricula" type="string" required>
+  Matrícula del estudiante. **Dato sensible — nunca publicado.**
+</ResponseField>
+
+<ResponseField name="turno" type="Turno | null" required>
+  Turno declarado por el estudiante. Puede ser `null` si no fue capturado.
+</ResponseField>
+
+<ResponseField name="dias_asistencia" type="string | null" required>
+  Días de asistencia tal como respondidos. Puede ser `null`.
+</ResponseField>
+
+<ResponseField name="licenciatura" type="string | null" required>
+  Carrera del estudiante. Puede ser `null`.
+</ResponseField>
+
+<ResponseField name="lugar_origen" type="string | null" required>
+  Dirección o referencia de origen tal como la escribió el estudiante en la encuesta. **Dato sensible — nunca publicado.**
+</ResponseField>
+
+<ResponseField name="lat" type="number | null" required>
+  Latitud real geocodificada a partir de `lugar_origen`. **Dato sensible — nunca publicado.** En los archivos públicos esta coordenada es reemplazada por `lat_publica` (con jitter).
+</ResponseField>
+
+<ResponseField name="lng" type="number | null" required>
+  Longitud real geocodificada a partir de `lugar_origen`. **Dato sensible — nunca publicado.** En los archivos públicos esta coordenada es reemplazada por `lon_publica` (con jitter).
+</ResponseField>
+
+---
+
+## Tipos de paradas y rutas
+
+Estas formas de objeto no están definidas como interfaces TypeScript con nombre en el repositorio, pero sí describen exactamente el esquema que el servidor serializa y pasa al componente `PublicMapPage` desde `web/app/mapa-demanda/page.tsx`.
+
+### `PublicStop`
+
+Subconjunto sanitizado de cada entrada en `web/public/data/paradas.json`. La página `/mapa-demanda` aplica un `.map()` que selecciona **exclusivamente** estos campos antes de pasar los datos al cliente.
+
+```typescript
+// Forma inferida desde mapa-demanda/page.tsx
+interface PublicStop {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  route_id: string;
+  turno: string;
+  dias_raw: string;
+}
+```
+
+<ResponseField name="id" type="string" required>
+  Identificador único de la parada. Generado con un prefijo `"PARADA-M-"` seguido de un timestamp. Ejemplo: `"PARADA-M-1775427630157"`.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Nombre descriptivo de la parada, basado en referencias geográficas locales. Ejemplo: `"13 Plaza Paseo 2000"`, `"17 Parada Sendero"`.
+</ResponseField>
+
+<ResponseField name="lat" type="number" required>
+  Latitud de la parada. A diferencia de los puntos de demanda, estas coordenadas corresponden a ubicaciones de infraestructura pública (puentes peatonales, tiendas de referencia, intersecciones) y **no** a domicilios de estudiantes.
+</ResponseField>
+
+<ResponseField name="lng" type="number" required>
+  Longitud de la parada.
+</ResponseField>
+
+<ResponseField name="route_id" type="string" required>
+  ID de la ruta a la que pertenece esta parada. Vincula la parada con una entrada de `PublicRoute`. Valores actuales: `"route-centro-unrc-001"` y `"route-la-mesa-unrc-001"`.
+</ResponseField>
+
+<ResponseField name="turno" type="string" required>
+  Turno de mayor demanda en esa parada, según el análisis espacial. Puede ser `"Matutino"`, `"Intermedio"`, `"Vespertino"` o `"Manual"` para paradas de infraestructura colocadas manualmente.
+</ResponseField>
+
+<ResponseField name="dias_raw" type="string" required>
+  Días de mayor demanda en esa parada. Ejemplo: `"Lunes a Miercoles"`. Puede ser `"Manual"` para paradas sin datos de demanda asociados.
+</ResponseField>
+
+---
+
+### `PublicRoute`
+
+Objeto de ruta tal como se lee de `web/public/data/custom_routes.json` y se pasa al cliente. El archivo raíz es un arreglo de estas rutas.
+
+```typescript
+// Forma inferida desde mapa-demanda/page.tsx y custom_routes.json
+interface PublicRoute {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  points: [number, number][];
+}
+```
+
+<ResponseField name="id" type="string" required>
+  Identificador único de la ruta. Ejemplos actuales: `"route-centro-unrc-001"`, `"route-la-mesa-unrc-001"`.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Nombre legible de la ruta. Ejemplos: `"Centro → UNRC vía Corredor 2000"`, `"La Mesa → UNRC vía Camino Verde"`.
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Descripción de la ruta incluyendo los tramos principales, distancia y tiempo estimado. Ejemplo: `"Av. Constitución (Centro) → Blvd. Paseo de los Héroes → Corredor 2000 → UNRC. 39.9 km, ~72 min."`.
+</ResponseField>
+
+<ResponseField name="color" type="string" required>
+  Color hexadecimal para renderizar la polilínea en el mapa. Valores actuales: `"#0011ff"` (Ruta Centro) y `"#ff9500"` (Ruta La Mesa).
+</ResponseField>
+
+<ResponseField name="points" type="[number, number][]" required>
+  Arreglo de coordenadas `[lat, lng]` que forman el trazado de la ruta. Las rutas actuales contienen cientos de puntos para seguir fielmente las vialidades reales.
+</ResponseField>

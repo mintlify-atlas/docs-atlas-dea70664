@@ -1,0 +1,446 @@
+---
+title: "Archivos de datos estáticos: paradas, rutas y métricas"
+sidebarTitle: "Archivos de Datos"
+description: "Referencia de los cuatro archivos JSON públicos de Transporte Tijuana: paradas.json, custom_routes.json, summary.json y map_points.json con sus esquemas completos."
+---
+
+El sitio de Transporte Tijuana sirve todos sus datos de transparencia como archivos JSON estáticos desde el directorio `/public/data/`. Estos archivos son generados por scripts de procesamiento fuera de línea y luego desplegados como parte del build. No requieren autenticación para accederse y pueden ser consumidos directamente desde cualquier cliente HTTP.
+
+<Note>
+  Las coordenadas geográficas expuestas en todos los archivos públicos aplican un desplazamiento aleatorio determinista (*jitter*) para proteger la privacidad de los estudiantes encuestados. Los puntos publicados representan ubicaciones aproximadas, no exactas, del domicilio de origen de cada respondiente.
+</Note>
+
+---
+
+## /data/paradas.json
+
+Este archivo contiene el catálogo de paradas de autobús propuestas para las rutas estudiantiles. La página `mapa-demanda` del sitio carga este archivo en el servidor y filtra únicamente las paradas con `active: true` (valor `1`) antes de enviarlas al cliente.
+
+El archivo sigue la estructura:
+
+```json
+{
+  "meta": { ... },
+  "stops": [ ... ]
+}
+```
+
+La clave raíz `stops` es un arreglo de objetos de parada. La clave `meta` contiene metadatos de configuración del editor de paradas y no forma parte del esquema público expuesto al cliente.
+
+### Ejemplo de fetch
+
+```javascript
+const res = await fetch('/data/paradas.json');
+const { stops } = await res.json();
+const activeStops = stops.filter(s => s.active === 1);
+```
+
+### Esquema de cada parada (`stops[]`)
+
+<ResponseField name="id" type="string" required>
+  Identificador único de la parada. Formato: `PARADA-M-{timestamp}`. Ejemplo: `"PARADA-M-1775427630157"`.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Nombre legible de la parada para mostrar en el mapa. Ejemplo: `"02 Paseo del Centenario"`.
+</ResponseField>
+
+<ResponseField name="lat" type="number" required>
+  Latitud de la parada en grados decimales WGS-84. Ejemplo: `32.53682901475021`.
+</ResponseField>
+
+<ResponseField name="lng" type="number" required>
+  Longitud de la parada en grados decimales WGS-84. Ejemplo: `-117.02453541595848`.
+</ResponseField>
+
+<ResponseField name="route_id" type="string" required>
+  Identificador de la ruta a la que pertenece esta parada. Hace referencia al campo `id` de `custom_routes.json`. Valores actuales: `"route-centro-unrc-001"` o `"route-la-mesa-unrc-001"`.
+</ResponseField>
+
+<ResponseField name="turno" type="string" required>
+  Turno académico al que está orientada esta parada. Valores posibles: `"Matutino"`, `"Intermedio"`, `"Vespertino"`, `"Manual"`.
+</ResponseField>
+
+<ResponseField name="dias_raw" type="string" required>
+  Días de operación de la parada en texto libre. Valores observados: `"Lunes a Miercoles"`, `"Jueves a Sabado"`, `"Todos los días"`, `"Manual"`.
+</ResponseField>
+
+<ResponseField name="active" type="number" required>
+  Indicador de si la parada está activa. `1` = activa, `0` = inactiva. La página `mapa-demanda` solo renderiza paradas con `active === 1`.
+</ResponseField>
+
+<ResponseField name="stop_number" type="null">
+  Campo reservado para numeración secuencial de paradas. Actualmente `null` en todos los registros.
+</ResponseField>
+
+<ResponseField name="student_count" type="number" required>
+  Número de estudiantes encuestados cuya ubicación de origen se aproxima a esta parada. Valor de referencia para planificación de capacidad.
+</ResponseField>
+
+---
+
+## /data/custom_routes.json
+
+Este archivo define las rutas de transporte propuestas como polilíneas geográficas. La página de mapa del sitio carga este arreglo para dibujar cada ruta sobre el mapa Leaflet con su color correspondiente.
+
+El archivo es un arreglo JSON raíz (no un objeto envolvente):
+
+```json
+[
+  { "id": "route-la-mesa-unrc-001", ... },
+  { "id": "route-centro-unrc-001", ... }
+]
+```
+
+### Ejemplo de fetch
+
+```javascript
+const res = await fetch('/data/custom_routes.json');
+const routes = await res.json();
+routes.forEach(route => {
+  console.log(route.id, route.color, route.points.length);
+});
+```
+
+### Rutas actuales
+
+| `id` | `name` | `color` | Descripción |
+|---|---|---|---|
+| `route-la-mesa-unrc-001` | La Mesa → UNRC vía Camino Verde | `#ff9500` | Blvd. Díaz Ordaz (La Mesa) → Lomas del Valle → Camino Verde → UNRC. 37.3 km, ~59 min. |
+| `route-centro-unrc-001` | Centro → UNRC vía Corredor 2000 | `#0011ff` | Av. Constitución (Centro) → Blvd. Paseo de los Héroes → Corredor 2000 → UNRC. 39.9 km, ~72 min. |
+
+### Esquema de cada ruta
+
+<ResponseField name="id" type="string" required>
+  Identificador único de la ruta. Ejemplos: `"route-la-mesa-unrc-001"`, `"route-centro-unrc-001"`.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Nombre legible de la ruta para mostrar en la leyenda del mapa.
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Descripción del recorrido incluyendo vialidades principales, distancia aproximada y tiempo estimado de viaje.
+</ResponseField>
+
+<ResponseField name="color" type="string" required>
+  Color hexadecimal para la polilínea en el mapa. Ejemplo: `"#ff9500"`.
+</ResponseField>
+
+<ResponseField name="visible" type="boolean" required>
+  Indica si la ruta debe mostrarse por defecto al cargar el mapa. `true` en todas las rutas actuales.
+</ResponseField>
+
+<ResponseField name="points" type="array" required>
+  Arreglo de coordenadas que define la geometría de la ruta. Cada elemento es un par `[lat, lng]` en formato numérico. El arreglo puede contener varios cientos de puntos para rutas largas.
+
+  <Expandable title="Ejemplo de puntos (primeros 3)">
+    ```json
+    [
+      [32.496628, -116.962863],
+      [32.496492, -116.962629],
+      [32.496094, -116.961961]
+    ]
+    ```
+  </Expandable>
+</ResponseField>
+
+---
+
+## /data/summary.json
+
+Este archivo contiene el reporte completo de métricas y análisis de la encuesta de demanda estudiantil. Es el JSON principal que alimenta la página de reporte público del sitio. Su estructura sigue la interfaz `SummaryPayload` definida en `web/types/transport.ts`.
+
+### Ejemplo de fetch
+
+```javascript
+const res = await fetch('/data/summary.json');
+const summary = await res.json();
+
+console.log(summary.metrics.totalResponses);  // 192
+console.log(summary.metrics.topColonia);       // "Natura"
+console.log(summary.series.turnos[0]);         // { Categoria: "Matutino", Cantidad: 96, Porcentaje: 50 }
+```
+
+### Esquema completo (`SummaryPayload`)
+
+<ResponseField name="recipientInstitution" type="string" required>
+  Nombre de la institución destinataria del reporte. Ejemplo: `"Universidad Nacional Rosario Castellanos Unidad Tijuana"`.
+</ResponseField>
+
+<ResponseField name="reportTitle" type="string" required>
+  Título del reporte. Ejemplo: `"Reporte de demanda de transporte estudiantil"`.
+</ResponseField>
+
+<ResponseField name="generatedAt" type="string" required>
+  Fecha y hora de generación del archivo en formato ISO 8601 con zona horaria. Ejemplo: `"2026-04-06T08:20:24.869905+00:00"`.
+</ResponseField>
+
+<ResponseField name="author" type="object" required>
+  Información del autor del reporte.
+
+  <Expandable title="Campos de author">
+    <ResponseField name="name" type="string" required>
+      Nombre completo del autor. Ejemplo: `"Daniel Cruz"`.
+    </ResponseField>
+    <ResponseField name="email" type="string" required>
+      Correo electrónico del autor. Ejemplo: `"daniel.cruz@tijuana.cloud"`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="hosting" type="object" required>
+  Información del proveedor de hosting del sitio.
+
+  <Expandable title="Campos de hosting">
+    <ResponseField name="brand" type="string" required>
+      Nombre de la marca del proveedor. Ejemplo: `"Tijuana Cloud"`.
+    </ResponseField>
+    <ResponseField name="url" type="string" required>
+      URL del proveedor. Ejemplo: `"https://tijuana.cloud"`.
+    </ResponseField>
+    <ResponseField name="logo" type="string" required>
+      Ruta al logotipo del proveedor relativa al dominio del sitio. Ejemplo: `"/brand/tijuana-cloud-logo.png"`.
+    </ResponseField>
+    <ResponseField name="label" type="string" required>
+      Etiqueta descriptiva del hosting. Ejemplo: `"Sitio hosteado por Tijuana Cloud"`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="downloads" type="object" required>
+  Rutas a los archivos descargables del reporte.
+
+  <Expandable title="Campos de downloads">
+    <ResponseField name="pdf" type="string" required>
+      Ruta al archivo PDF del reporte completo. Ejemplo: `"/downloads/reporte-demanda-transporte.pdf"`.
+    </ResponseField>
+    <ResponseField name="csv" type="string" required>
+      Ruta al archivo CSV con los puntos anónimos geocodificados. Ejemplo: `"/downloads/public_points.csv"`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="metrics" type="object" required>
+  Métricas agregadas de la encuesta de demanda.
+
+  <Expandable title="Campos de metrics">
+    <ResponseField name="totalResponses" type="number" required>
+      Total de respuestas recibidas en la encuesta. Ejemplo: `192`.
+    </ResponseField>
+    <ResponseField name="geolocated" type="number" required>
+      Número de respuestas con coordenadas geográficas válidas. Ejemplo: `190`.
+    </ResponseField>
+    <ResponseField name="geolocatedPct" type="number" required>
+      Porcentaje de respuestas geolocalizadas sobre el total. Ejemplo: `98.96`.
+    </ResponseField>
+    <ResponseField name="comments" type="number" required>
+      Número de respuestas que incluyen sugerencias en texto libre. Ejemplo: `146`.
+    </ResponseField>
+    <ResponseField name="commentsPct" type="number" required>
+      Porcentaje de respuestas con comentarios sobre el total. Ejemplo: `76.04`.
+    </ResponseField>
+    <ResponseField name="uniqueColonias" type="number" required>
+      Número de colonias únicas representadas en la encuesta. Ejemplo: `70`.
+    </ResponseField>
+    <ResponseField name="topColonia" type="string" required>
+      Nombre de la colonia con mayor número de respondientes. Ejemplo: `"Natura"`.
+    </ResponseField>
+    <ResponseField name="topTurno" type="string" required>
+      Turno académico con mayor número de respondientes. Ejemplo: `"Matutino"`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="map" type="object" required>
+  Metadatos para la visualización del mapa de demanda.
+
+  <Expandable title="Campos de map">
+    <ResponseField name="count" type="number" required>
+      Número de puntos incluidos en el mapa público. Ejemplo: `190`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="series" type="object" required>
+  Series de datos para las gráficas del reporte. Cada serie es un arreglo de objetos `SeriesRow`.
+
+  <Expandable title="Estructura de SeriesRow">
+    Cada elemento en los arreglos de series sigue este esquema:
+
+    <ResponseField name="Categoria" type="string" required>
+      Nombre de la categoría. Ejemplo: `"Matutino"`, `"Lunes a Miercoles"`, `"Natura"`.
+    </ResponseField>
+    <ResponseField name="Cantidad" type="number" required>
+      Conteo absoluto de respuestas en esta categoría. Ejemplo: `96`.
+    </ResponseField>
+    <ResponseField name="Porcentaje" type="number" required>
+      Porcentaje de esta categoría sobre el total de respuestas. Ejemplo: `50.0`.
+    </ResponseField>
+  </Expandable>
+
+  <ResponseField name="turnos" type="SeriesRow[]" required>
+    Distribución de respuestas por turno académico. Categorías observadas: `"Matutino"`, `"Intermedio"`, `"Vespertino"`, `"Matutino (7:00 a 11:00)"`.
+  </ResponseField>
+
+  <ResponseField name="dias" type="SeriesRow[]" required>
+    Distribución de respuestas por días de asistencia. Categorías observadas: `"Lunes a Miercoles"`, `"Jueves a Sabado"`, `"Todos los días"`.
+  </ResponseField>
+
+  <ResponseField name="colonias" type="SeriesRow[]" required>
+    Top de colonias de origen de los estudiantes encuestados, ordenadas por frecuencia descendente. Ejemplo de top 3: `"Natura"` (30), `"Centro"` (13), `"Delicias"` (13).
+  </ResponseField>
+</ResponseField>
+
+<ResponseField name="suggestions" type="object" required>
+  Análisis de las sugerencias abiertas de los estudiantes.
+
+  <Expandable title="Campos de suggestions">
+    <ResponseField name="fareSummary" type="string" required>
+      Resumen en texto de los montos de tarifa más sugeridos. Ejemplo: `"Los montos mas repetidos se concentran en 15 pesos (13), 10 pesos (10), 18 pesos (9)."`.
+    </ResponseField>
+
+    <ResponseField name="themes" type="array" required>
+      Temas identificados en las sugerencias de texto libre, con conteo de menciones.
+
+      <Expandable title="Campos de cada tema">
+        <ResponseField name="label" type="string" required>
+          Nombre del tema. Ejemplo: `"Tarifa estudiantil / precio justo"`.
+        </ResponseField>
+        <ResponseField name="count" type="number" required>
+          Número de comentarios que mencionan este tema. Ejemplo: `55`.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="topFareValues" type="array" required>
+      Valores de tarifa más frecuentemente sugeridos por los estudiantes.
+
+      <Expandable title="Campos de cada valor de tarifa">
+        <ResponseField name="value" type="number | string" required>
+          Monto de tarifa sugerido en pesos mexicanos. Ejemplo: `15`, `10`, `18`.
+        </ResponseField>
+        <ResponseField name="count" type="number" required>
+          Número de estudiantes que sugirieron este monto. Ejemplo: `13`.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+
+    <ResponseField name="highlights" type="array" required>
+      Selección de comentarios textuales representativos de los estudiantes.
+
+      <Expandable title="Campos de cada highlight">
+        <ResponseField name="text" type="string" required>
+          Texto literal del comentario del estudiante.
+        </ResponseField>
+        <ResponseField name="colonia" type="string" required>
+          Colonia de origen del estudiante que realizó el comentario.
+        </ResponseField>
+        <ResponseField name="turno" type="string" required>
+          Turno académico del estudiante que realizó el comentario.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## /data/map_points.json
+
+Este archivo contiene los puntos geocodificados anónimos de la encuesta, listos para renderizar en el mapa interactivo de demanda. Sigue la interfaz `MapPayload` de `web/types/transport.ts`. Las coordenadas de cada punto incluyen jitter para proteger la privacidad de los respondientes.
+
+### Ejemplo de fetch
+
+```javascript
+const res = await fetch('/data/map_points.json');
+const payload = await res.json();
+
+console.log(payload.generatedAt);       // "2026-03-26T05:24:33.141747+00:00"
+console.log(payload.center);            // [32.466224, -116.928478]
+console.log(payload.points.length);     // 190
+console.log(payload.points[0].colonia); // "Colinas de la Presa"
+```
+
+### Esquema del archivo (`MapPayload`)
+
+<ResponseField name="generatedAt" type="string" required>
+  Fecha y hora de generación del archivo en formato ISO 8601. Ejemplo: `"2026-03-26T05:24:33.141747+00:00"`.
+</ResponseField>
+
+<ResponseField name="center" type="[number, number]" required>
+  Coordenadas del centro geográfico calculado para el mapa, como par `[lat, lng]`. Ejemplo: `[32.466224, -116.928478]`.
+</ResponseField>
+
+<ResponseField name="focusBounds" type="[[number, number], [number, number]]" required>
+  Límites del bounding box sugerido para el encuadre inicial del mapa. Formato: `[[lat_sw, lng_sw], [lat_ne, lng_ne]]`. Ejemplo: `[[32.373491, -117.047167], [32.545445, -116.821759]]`.
+</ResponseField>
+
+<ResponseField name="points" type="PublicPoint[]" required>
+  Arreglo de puntos anónimos geocodificados. Cada objeto sigue la interfaz `PublicPoint`.
+
+  <Expandable title="Esquema de PublicPoint">
+    <ResponseField name="punto_id" type="string" required>
+      Identificador único anonimizado del punto. Es un hash hexadecimal de 16 caracteres. Ejemplo: `"bd611548c8566ea3"`.
+    </ResponseField>
+
+    <ResponseField name="colonia" type="string" required>
+      Colonia o zona de origen del estudiante, tal como fue capturada en la encuesta. Ejemplo: `"Colinas de la Presa"`, `"Urbi Villas del Prado"`, `"Natura"`.
+    </ResponseField>
+
+    <ResponseField name="turno" type="string" required>
+      Turno académico del respondiente con su rango horario. Ejemplos: `"Matutino (7:00 a 11:00)"`, `"Intermedio (11:00 a 15:00)"`, `"Vespertino (15:00 a 19:00)"`.
+    </ResponseField>
+
+    <ResponseField name="dias" type="string" required>
+      Días de asistencia declarados por el estudiante. Ejemplos: `"Lunes a Miercoles"`, `"Jueves a Sabado"`, `"Todos los días"`.
+    </ResponseField>
+
+    <ResponseField name="licenciatura" type="string" required>
+      Carrera que cursa el estudiante. Ejemplos: `"Psicología"`, `"Derecho y Criminología"`, `"Ingeniería en control y automatización"`.
+    </ResponseField>
+
+    <ResponseField name="lat_publica" type="number" required>
+      Latitud con jitter aplicado. No corresponde exactamente a la ubicación real del estudiante. Ejemplo: `32.443203`.
+    </ResponseField>
+
+    <ResponseField name="lon_publica" type="number" required>
+      Longitud con jitter aplicado. No corresponde exactamente a la ubicación real del estudiante. Ejemplo: `-116.934223`.
+    </ResponseField>
+
+    <ResponseField name="fuente_coordenada_publica" type="string" required>
+      Método por el que se obtuvo la coordenada original antes de aplicar el jitter. Valores observados: `"URL resuelta"`, `"Texto geocodificado"`, `"Coordenadas directas"`.
+    </ResponseField>
+
+    <ResponseField name="sugerencia_publica" type="string" required>
+      Sugerencia en texto libre del estudiante, tal como fue ingresada en la encuesta. Puede ser una cadena vacía `""` si el estudiante no proporcionó sugerencia.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## /downloads/
+
+El directorio `/downloads/` expone dos archivos para descarga directa desde la página de reporte.
+
+<ResponseField name="reporte-demanda-transporte.pdf" type="file">
+  Reporte completo de demanda de transporte estudiantil en formato PDF. Incluye análisis territorial, gráficas de series, mapa de puntos y síntesis de sugerencias. Accesible en `/downloads/reporte-demanda-transporte.pdf`.
+</ResponseField>
+
+<ResponseField name="public_points.csv" type="file">
+  Puntos geocodificados anónimos de la encuesta en formato CSV. Contiene las mismas columnas que los objetos `PublicPoint` del archivo `map_points.json`, en formato tabular para análisis en hojas de cálculo o SIG. Accesible en `/downloads/public_points.csv`.
+</ResponseField>
+
+### Ejemplo de fetch de los archivos descargables
+
+```javascript
+// Descargar el CSV de puntos públicos
+const csvRes = await fetch('/downloads/public_points.csv');
+const csvText = await csvRes.text();
+
+// Descargar el PDF del reporte
+const pdfRes = await fetch('/downloads/reporte-demanda-transporte.pdf');
+const pdfBlob = await pdfRes.blob();
+const pdfUrl = URL.createObjectURL(pdfBlob);
+```

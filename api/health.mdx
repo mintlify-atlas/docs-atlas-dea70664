@@ -1,0 +1,82 @@
+---
+title: "GET /api/health — Healthcheck del servicio"
+sidebarTitle: "GET /api/health"
+description: "El endpoint /api/health de Transporte Tijuana retorna {status: 'ok'} con HTTP 200 cuando el servidor Next.js está funcionando correctamente."
+---
+
+El endpoint `/api/health` es el punto de verificación de estado del servidor de Transporte Tijuana. Su único propósito es confirmar que la aplicación Next.js está en línea y respondiendo solicitudes. Es ligero, sin estado, y no requiere autenticación ni parámetros de entrada.
+
+## Detalles del endpoint
+
+| Propiedad | Valor |
+|---|---|
+| **Método** | `GET` |
+| **Ruta** | `/api/health` |
+| **Autenticación** | No requerida |
+| **Caché** | Ninguna (`force-dynamic`) |
+| **Implementación** | `web/app/api/health/route.ts` |
+
+<Note>
+  Este endpoint está marcado con `export const dynamic = 'force-dynamic'`, lo que instruye a Next.js a evaluar el handler en cada solicitud sin usar respuestas en caché. Esto garantiza que el healthcheck refleje el estado real del servidor en tiempo de ejecución, no una respuesta almacenada estáticamente durante el build.
+</Note>
+
+## Uso con Docker Compose
+
+El sitio está configurado con un healthcheck de Docker Compose que consulta este endpoint periódicamente para determinar si el contenedor está listo para recibir tráfico:
+
+- **Intervalo:** cada 30 segundos
+- **Timeout:** 10 segundos
+- **Reintentos:** 3 antes de marcar el contenedor como `unhealthy`
+
+Mientras el servidor responda `200 OK`, Docker lo considera saludable. Si el servidor crashea o un error no manejado impide que Next.js responda, el contenedor es marcado como `unhealthy` y puede ser reiniciado automáticamente por el orquestador.
+
+## Ejemplo de uso
+
+<CodeGroup>
+
+```bash cURL
+curl https://transporte-unrc.vercel.app/api/health
+```
+
+```javascript JavaScript (fetch)
+const res = await fetch('https://transporte-unrc.vercel.app/api/health');
+const data = await res.json();
+// data => { status: 'ok' }
+```
+
+```python Python
+import requests
+res = requests.get('https://transporte-unrc.vercel.app/api/health')
+print(res.json())  # {'status': 'ok'}
+```
+
+</CodeGroup>
+
+### Respuesta esperada
+
+```json
+{
+  "status": "ok"
+}
+```
+
+## Código fuente
+
+El handler es intencionalmente minimalista. No accede a bases de datos, no lee archivos del sistema de archivos, ni llama a servicios externos — únicamente confirma que el proceso de Node.js está vivo y que el router de Next.js pudo despachar la solicitud.
+
+```typescript web/app/api/health/route.ts
+import { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+export function GET() {
+  return NextResponse.json({ status: "ok" });
+}
+```
+
+## Tabla de respuestas posibles
+
+| Código HTTP | Cuerpo | Significado |
+|---|---|---|
+| `200 OK` | `{"status":"ok"}` | El servicio está en línea y funcionando correctamente |
+| `500 Internal Server Error` | Página de error de Next.js | El servidor crasheó o se produjo una excepción no controlada que impide que la solicitud sea procesada |

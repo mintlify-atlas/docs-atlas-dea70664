@@ -1,0 +1,337 @@
+---
+title: "Datos Públicos: archivos JSON y CSV de descarga libre"
+sidebarTitle: "Datos Públicos"
+description: "Referencia de los archivos de datos públicos de Transporte Tijuana: paradas.json, custom_routes.json, summary.json, map_points.json y public_points.csv."
+---
+
+Todos los datos del proyecto Transporte Tijuana se publican como archivos estáticos servidos directamente por la aplicación Next.js. No se requiere API key, token de autenticación ni registro previo para acceder a ellos. Los archivos están disponibles en dos rutas públicas: `/data/` para los JSON de operación y `/public/downloads/` para los archivos de descarga masiva.
+
+<Note>
+  Estos archivos son **activos estáticos incluidos en el build de Next.js** (`public/data/` y `public/downloads/`). Se sirven desde el CDN de Vercel con cabeceras de caché estándar. No existe ningún endpoint de API dinámico — una petición `GET` a la URL es suficiente para obtener el archivo completo.
+</Note>
+
+## Archivos disponibles
+
+### `paradas.json`
+
+Lista de todas las paradas de las rutas piloto con sus coordenadas y metadatos de operación.
+
+**URL pública:**
+```
+https://transporte-unrc.vercel.app/data/paradas.json
+```
+
+**Estructura del documento:**
+
+```json
+{
+  "meta": {
+    "persistEditorStops": true,
+    "source": "sqlite"
+  },
+  "stops": [ ...array de paradas... ]
+}
+```
+
+Cada objeto en el array `stops` expone los siguientes campos tras la sanitización del servidor:
+
+<ParamField path="id" type="string" required>
+  Identificador único de la parada. Formato: `PARADA-M-{timestamp}`. Ejemplo: `"PARADA-M-1775431175287"`.
+</ParamField>
+
+<ParamField path="name" type="string" required>
+  Nombre descriptivo de la parada con referencia geográfica. Ejemplo: `"01 Calzapato Carrousel"`.
+</ParamField>
+
+<ParamField path="lat" type="number" required>
+  Latitud WGS-84 del punto de parada. Ejemplo: `32.49661292537429`.
+</ParamField>
+
+<ParamField path="lng" type="number" required>
+  Longitud WGS-84 del punto de parada. Ejemplo: `-116.96284946188071`.
+</ParamField>
+
+<ParamField path="route_id" type="string" required>
+  ID de la ruta piloto a la que pertenece esta parada. Valores posibles: `"route-la-mesa-unrc-001"` o `"route-centro-unrc-001"`.
+</ParamField>
+
+<ParamField path="turno" type="string" required>
+  Turno de mayor demanda en esta parada. Valores: `"Matutino"`, `"Intermedio"`, `"Vespertino"` o `"Manual"` (parada de servicio sin turno asignado).
+</ParamField>
+
+<ParamField path="dias_raw" type="string" required>
+  Días de operación de la parada en texto libre. Valores típicos: `"Lunes a Miercoles"`, `"Jueves a Sabado"`, `"Todos los días"`, `"Manual"`.
+</ParamField>
+
+<ParamField path="active" type="number" required>
+  Flag de visibilidad pública. Solo las paradas con `active: 1` son expuestas por el servidor y aparecen en el mapa. Las paradas inactivas (`active: 0`) no se incluyen en la respuesta del cliente.
+</ParamField>
+
+<Note>
+  El campo `student_count` existe en el archivo fuente interno pero **no se expone al cliente**. El servidor descarta este campo durante la sanitización para no revelar cuántos estudiantes están asociados a cada parada.
+</Note>
+
+---
+
+### `custom_routes.json`
+
+Definición de los trazados GeoJSON de las dos rutas piloto.
+
+**URL pública:**
+```
+https://transporte-unrc.vercel.app/data/custom_routes.json
+```
+
+El archivo es un array JSON de objetos de ruta. Cada ruta tiene los siguientes campos:
+
+<ParamField path="id" type="string" required>
+  Identificador único de la ruta. Valores: `"route-la-mesa-unrc-001"` y `"route-centro-unrc-001"`.
+</ParamField>
+
+<ParamField path="name" type="string" required>
+  Nombre legible de la ruta. Ejemplos:
+  - `"La Mesa → UNRC vía Camino Verde"`
+  - `"Centro → UNRC vía Corredor 2000"`
+</ParamField>
+
+<ParamField path="description" type="string">
+  Descripción de la ruta con información de distancia y tiempo estimado. Ejemplos:
+  - `"Blvd. Díaz Ordaz (La Mesa) → Lomas del Valle → Camino Verde → UNRC. 37.3 km, ~59 min."`
+  - `"Av. Constitución (Centro) → Blvd. Paseo de los Héroes → Corredor 2000 → UNRC. 39.9 km, ~72 min."`
+</ParamField>
+
+<ParamField path="color" type="string" required>
+  Color hexadecimal para renderizar la ruta en el mapa. Naranja (`#ff9500`) para La Mesa; azul (`#0011ff`) para Centro.
+</ParamField>
+
+<ParamField path="points" type="array" required>
+  Array de coordenadas `[lat, lng]` que definen el trazado de la ruta. El mapa convierte estos pares a `[lng, lat]` antes de pasarlos a MapLibre GL JS como `LineString`. La ruta La Mesa tiene más de 500 puntos; la ruta Centro supera los 600 puntos.
+</ParamField>
+
+**Ejemplo de elemento:**
+
+```json
+{
+  "id": "route-la-mesa-unrc-001",
+  "name": "La Mesa → UNRC vía Camino Verde",
+  "description": "Blvd. Díaz Ordaz (La Mesa) → Lomas del Valle → Camino Verde → UNRC. 37.3 km, ~59 min.",
+  "color": "#ff9500",
+  "points": [
+    [32.496628, -116.962863],
+    [32.496492, -116.962629]
+  ]
+}
+```
+
+---
+
+### `summary.json`
+
+Archivo maestro de métricas, series estadísticas, sugerencias y metadatos del proyecto.
+
+**URL pública:**
+```
+https://transporte-unrc.vercel.app/data/summary.json
+```
+
+Este archivo es el más completo. Su estructura de alto nivel es:
+
+```typescript
+interface SummaryPayload {
+  siteUrl: string;
+  generatedAt: string;           // ISO 8601 timestamp
+  recipientInstitution: string;
+  reportTitle: string;
+  author: { name: string; email: string };
+  hosting: { brand: string; url: string; logo: string; label: string };
+  downloads: { pdf: string; csv: string };
+  metrics: {
+    totalResponses: number;      // 192
+    geolocated: number;          // 190
+    geolocatedPct: number;       // 98.96
+    comments: number;            // 146
+    commentsPct: number;         // 76.04
+    uniqueColonias: number;      // 70
+    topTurno: string;            // "Matutino"
+    topColonia: string;          // "Natura"
+  };
+  series: {
+    turnos: SeriesRow[];
+    dias: SeriesRow[];
+    colonias: SeriesRow[];
+  };
+  suggestions: {
+    totalComments: number;
+    themes: Array<{ label: string; count: number; percentage: number }>;
+    fareSummary: string;
+    topFareValues: Array<{ value: number; count: number }>;
+    wordCloud: Array<{ text: string; count: number; weight: number }>;
+    highlights: Array<{ text: string; colonia: string; turno: string }>;
+  };
+  methodology: string[];
+  map: { count: number; center: [number, number] };
+}
+
+interface SeriesRow {
+  Categoria: string;
+  Cantidad: number;
+  Porcentaje: number;
+}
+```
+
+**Ejemplo de uso en JavaScript:**
+
+```js
+const res = await fetch('https://transporte-unrc.vercel.app/data/summary.json');
+const summary = await res.json();
+
+console.log(summary.metrics.totalResponses); // 192
+console.log(summary.metrics.topColonia);     // "Natura"
+console.log(summary.metrics.geolocatedPct); // 98.96
+
+// Iterar sobre colonias más frecuentes
+summary.series.colonias.forEach(row => {
+  console.log(`${row.Categoria}: ${row.Cantidad} estudiantes (${row.Porcentaje.toFixed(1)}%)`);
+});
+
+// Ver temas de sugerencias
+summary.suggestions.themes.forEach(theme => {
+  console.log(`${theme.label}: ${theme.count} menciones`);
+});
+```
+
+---
+
+### `map_points.json`
+
+Puntos geocodificados en formato `MapPayload` para renderizar el mapa de calor de demanda.
+
+**URL pública:**
+```
+https://transporte-unrc.vercel.app/data/map_points.json
+```
+
+**Estructura:**
+
+```typescript
+interface MapPayload {
+  generatedAt: string;
+  center: [number, number];                           // [32.464653, -116.924751]
+  focusBounds: [[number, number], [number, number]];  // [[latMin, lngMin], [latMax, lngMax]]
+  points: PublicPoint[];                              // 190 elementos
+}
+
+interface PublicPoint {
+  punto_id: string;
+  colonia: string;
+  turno: string;
+  dias: string;
+  licenciatura: string;
+  lat_publica: number;    // coordenada con jitter aplicado
+  lon_publica: number;    // coordenada con jitter aplicado
+  fuente_coordenada_publica: string;
+  sugerencia_publica: string;
+}
+```
+
+<Note>
+  Las coordenadas `lat_publica` y `lon_publica` de este archivo **no son las ubicaciones reales de los domicilios**. El pipeline de Python aplica un desplazamiento aleatorio determinista (*jitter*) de pocos metros a cada punto antes de publicar, de modo que el mapa muestre la densidad geográfica correctamente sin revelar la dirección exacta de ningún estudiante.
+</Note>
+
+---
+
+## Archivos de descarga
+
+### `reporte-demanda-transporte.pdf`
+
+El reporte imprimible completo del estudio, generado automáticamente con **fpdf2** y **matplotlib** desde los datos procesados por Python.
+
+**URL de descarga:**
+```
+https://transporte-unrc.vercel.app/downloads/reporte-demanda-transporte.pdf
+```
+
+Contenido del PDF:
+- Portada con logo de la UNRC y datos del autor
+- Métricas clave de la encuesta
+- Gráficas de distribución (turnos, días, colonias)
+- Diseño de las dos rutas piloto con mapas estáticos
+- Resumen de sugerencias y propuestas de tarifa
+- Código QR que apunta al mapa interactivo en `transporte-unrc.vercel.app`
+
+---
+
+### `public_points.csv`
+
+Dataset de puntos geocodificados anónimos en formato CSV, pensado para análisis externos en Excel, Python, R o herramientas GIS.
+
+**URL de descarga:**
+```
+https://transporte-unrc.vercel.app/downloads/public_points.csv
+```
+
+Las columnas corresponden a los campos de `PublicPoint` (`punto_id`, `colonia`, `turno`, `dias`, `licenciatura`, `lat_publica`, `lon_publica`, `fuente_coordenada_publica`, `sugerencia_publica`). Al igual que en `map_points.json`, las coordenadas llevan jitter aplicado.
+
+---
+
+## Ejemplo completo: consumir los datos
+
+<CodeGroup>
+```js JavaScript (fetch)
+// Obtener métricas del estudio
+const res = await fetch('https://transporte-unrc.vercel.app/data/summary.json');
+const summary = await res.json();
+console.log(summary.metrics.totalResponses); // 192
+
+// Obtener paradas de una ruta específica
+const paradasRes = await fetch('https://transporte-unrc.vercel.app/data/paradas.json');
+const { stops } = await paradasRes.json();
+const laMesa = stops.filter(s => s.route_id === 'route-la-mesa-unrc-001' && s.active);
+console.log(`Paradas La Mesa: ${laMesa.length}`); // 28
+```
+
+```python Python (requests)
+import requests
+
+# Descargar summary
+summary = requests.get(
+    'https://transporte-unrc.vercel.app/data/summary.json'
+).json()
+
+print(summary['metrics']['totalResponses'])  # 192
+print(summary['metrics']['topColonia'])      # Natura
+
+# Descargar puntos para análisis geoespacial
+import pandas as pd
+from io import StringIO
+
+csv = requests.get(
+    'https://transporte-unrc.vercel.app/downloads/public_points.csv'
+).text
+df = pd.read_csv(StringIO(csv))
+print(df[['colonia', 'turno', 'lat_publica', 'lon_publica']].head())
+```
+
+```bash cURL
+# Ver métricas del estudio
+curl https://transporte-unrc.vercel.app/data/summary.json | \
+  python3 -c "import sys,json; d=json.load(sys.stdin); print(d['metrics'])"
+
+# Descargar el reporte PDF
+curl -O https://transporte-unrc.vercel.app/downloads/reporte-demanda-transporte.pdf
+
+# Descargar el CSV de puntos
+curl -O https://transporte-unrc.vercel.app/downloads/public_points.csv
+```
+</CodeGroup>
+
+## Resumen de URLs
+
+| Archivo | URL | Tipo |
+|---------|-----|------|
+| `paradas.json` | `https://transporte-unrc.vercel.app/data/paradas.json` | JSON |
+| `custom_routes.json` | `https://transporte-unrc.vercel.app/data/custom_routes.json` | JSON |
+| `summary.json` | `https://transporte-unrc.vercel.app/data/summary.json` | JSON |
+| `map_points.json` | `https://transporte-unrc.vercel.app/data/map_points.json` | JSON |
+| PDF reporte | `https://transporte-unrc.vercel.app/downloads/reporte-demanda-transporte.pdf` | PDF |
+| CSV puntos | `https://transporte-unrc.vercel.app/downloads/public_points.csv` | CSV |

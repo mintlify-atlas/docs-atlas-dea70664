@@ -1,47 +1,155 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Levanta Transporte Tijuana en local en minutos"
+sidebarTitle: "Inicio Rápido"
+description: "Aprende a ejecutar el sitio de Transporte Tijuana en tu máquina local usando Docker Compose o el servidor de desarrollo de Next.js en 5 minutos."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+Puedes tener el sitio corriendo en tu máquina en menos de cinco minutos. Elige el método que mejor se adapte a tu entorno: **Docker Compose** produce una imagen de producción idéntica a la que corre en Vercel, mientras que el **servidor de desarrollo de Next.js** ofrece recarga en caliente y es ideal para explorar o modificar el código.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+## Requisitos previos
 
-## Prerequisites
+Antes de empezar asegúrate de tener instalados:
 
-Before you begin, you must have:
+- **Node.js 20 o superior** — requerido por Next.js 16 y por la imagen base del Dockerfile (`node:20-alpine`).
+- **Docker** *(solo para la pista Docker Compose)* — cualquier versión que incluya el subcomando `docker compose` (Docker Desktop 4+ o Docker Engine 20.10+).
+- **Git** — para clonar el repositorio.
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+## Elige tu método de ejecución
 
-## Get started
+<Tabs>
+  <Tab title="Docker Compose">
+    Esta pista construye la imagen de producción con un build multi-etapa (`deps → builder → runner`) usando `node:20-alpine` y levanta el contenedor `transporte-web` escuchando en el puerto 3000. No necesitas instalar dependencias de Node manualmente.
 
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+    <Steps>
+      <Step title="Clona el repositorio">
+        Clona el proyecto y entra en el directorio raíz:
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+        ```bash
+        git clone https://github.com/danitocsc/transporte-unrc-web-public.git
+        cd transporte-unrc-web-public
+        ```
+      </Step>
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+      <Step title="Construye e inicia el servicio">
+        Ejecuta Docker Compose en modo detached. La primera vez compilará la imagen completa de Next.js (puede tardar un par de minutos):
 
-    ```bash
-    your-cli start
-    ```
-  </Step>
-</Steps>
+        ```bash
+        docker compose up --build -d
+        ```
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+        Docker Compose leerá el `docker-compose.yml` en la raíz, construirá el contexto desde `./web` y arrancará el contenedor `transporte-web` con `NODE_ENV=production` y `HOSTNAME=0.0.0.0`.
+      </Step>
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+      <Step title="Abre el sitio en tu navegador">
+        Navega a [http://localhost:3000](http://localhost:3000). La ruta raíz redirige automáticamente a `/mapa-demanda`, donde verás el mapa interactivo con las paradas y rutas piloto del estudio.
+
+        <Note>
+          El `docker-compose.yml` no publica explícitamente el puerto en un bloque `ports:` estándar — si tu contenedor no responde, asegúrate de exponer el puerto 3000 añadiendo lo siguiente bajo el servicio `web`:
+
+          ```yaml
+          ports:
+            - "3000:3000"
+          ```
+        </Note>
+      </Step>
+
+      <Step title="Verifica el healthcheck">
+        Confirma que el servicio está sano consultando el endpoint de healthcheck:
+
+        ```bash
+        curl http://localhost:3000/api/health
+        ```
+
+        Respuesta esperada:
+
+        ```json
+        {"status":"ok"}
+        ```
+
+        Docker Compose ejecuta este mismo chequeo cada 30 segundos internamente. Puedes ver el estado con `docker inspect transporte-web --format='{{.State.Health.Status}}'`.
+      </Step>
+    </Steps>
+  </Tab>
+
+  <Tab title="Next.js dev">
+    Esta pista usa el servidor de desarrollo de Next.js con recarga en caliente (Fast Refresh). Es la opción recomendada si quieres modificar componentes, explorar el código o iterar sobre los datos.
+
+    <Steps>
+      <Step title="Clona el repositorio y entra al directorio web">
+        Clona el proyecto y navega directamente al directorio de la aplicación Next.js:
+
+        ```bash
+        git clone https://github.com/danitocsc/transporte-unrc-web-public.git
+        cd transporte-unrc-web-public/web
+        ```
+      </Step>
+
+      <Step title="Instala las dependencias">
+        Instala los paquetes de Node con tu gestor de paquetes preferido:
+
+        <CodeGroup>
+          ```bash npm
+          npm install
+          ```
+
+          ```bash yarn
+          yarn install
+          ```
+
+          ```bash pnpm
+          pnpm install
+          ```
+        </CodeGroup>
+
+        Esto instalará todas las dependencias declaradas en `package.json`, incluyendo Next.js 16, React 19, MapLibre GL, React-Leaflet, Recharts y Tailwind CSS v4.
+      </Step>
+
+      <Step title="Arranca el servidor de desarrollo">
+        Inicia Next.js en modo desarrollo:
+
+        ```bash
+        npm run dev
+        ```
+
+        Verás en la terminal algo similar a:
+
+        ```
+        ▲ Next.js 16
+          Local:   http://localhost:3000
+        ✓ Ready in Xs
+        ```
+      </Step>
+
+      <Step title="Abre el sitio en tu navegador">
+        Navega a [http://localhost:3000](http://localhost:3000). La ruta raíz redirige automáticamente a `/mapa-demanda`. Cualquier cambio que hagas en los archivos de `app/` o `components/` se reflejará al instante gracias al Fast Refresh de Next.js.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Rutas disponibles
+
+Una vez que el sitio esté corriendo, estas son todas las rutas que puedes explorar:
+
+| Ruta | Descripción |
+|---|---|
+| `/` | Redirige automáticamente a `/mapa-demanda` |
+| `/mapa-demanda` | Mapa interactivo con paradas y rutas piloto |
+| `/mapa-demanda?sidebar=true` | Mapa con el panel lateral de paradas abierto |
+| `/informe` | Reporte completo de demanda con gráficas, metodología y testimonios |
+| `/api/health` | Healthcheck del servicio — devuelve `{"status":"ok"}` |
+
+## Datos incluidos en el repositorio
+
+<Note>
+  Los archivos JSON en `web/public/data/` ya están versionados en el repositorio y se sirven como activos estáticos. **No necesitas configurar ninguna base de datos externa ni ejecutar scripts de procesamiento** para levantar el sitio.
+</Note>
+
+| Archivo | Contenido |
+|---|---|
+| `paradas.json` | Coordenadas y metadatos de las paradas propuestas |
+| `custom_routes.json` | Geometrías de las rutas piloto identificadas en el estudio |
+| `summary.json` | Métricas agregadas del análisis de demanda |
+| `map_points.json` | Puntos georeferenciados para la capa de calor del mapa |
+
+Si deseas regenerar estos archivos desde la encuesta original, consulta la sección [Pipeline de datos](/data/pipeline).

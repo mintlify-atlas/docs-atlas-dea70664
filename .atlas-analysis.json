@@ -1,0 +1,101 @@
+{
+  "projectType": "saas",
+  "projectName": "Transporte Tijuana",
+  "projectDescription": "Sitio público de transparencia que presenta el análisis de demanda de transporte estudiantil de la UNRC Unidad Tijuana, con mapa interactivo de paradas, rutas piloto y reporte completo de datos.",
+  "theme": "almond",
+  "primaryColor": "#9d7524",
+  "lightColor": "#5c0d2e",
+  "darkColor": "#bdb0b7",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentación",
+        "groups": [
+          {
+            "group": "Introducción",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "El Sitio Público",
+            "pages": [
+              "site/mapa-demanda",
+              "site/informe",
+              "site/datos-publicos"
+            ]
+          },
+          {
+            "group": "Datos y Metodología",
+            "pages": [
+              "data/estructura-datos",
+              "data/privacidad",
+              "data/pipeline"
+            ]
+          },
+          {
+            "group": "Despliegue",
+            "pages": [
+              "deployment/vercel",
+              "deployment/docker",
+              "deployment/configuracion"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Referencia Técnica",
+        "groups": [
+          {
+            "group": "API",
+            "pages": [
+              "api/health",
+              "api/data-files"
+            ]
+          },
+          {
+            "group": "Componentes",
+            "pages": [
+              "components/publicmappage",
+              "components/publicstopsmap",
+              "components/informe-sections"
+            ]
+          },
+          {
+            "group": "Tipos",
+            "pages": [
+              "types/transport-types",
+              "types/site-data"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Mapa interactivo de paradas y rutas piloto con geolocalización del usuario",
+    "Reporte completo de demanda estudiantil con métricas, gráficas y testimonios",
+    "Datos completamente públicos y anónimos — sin exposición de datos personales",
+    "Diseño de 2 rutas piloto basadas en clustering espacial de 192 respuestas",
+    "Descarga de reporte PDF y dataset CSV de puntos públicos",
+    "PWA-ready con manifesto y soporte mobile-first",
+    "Desplegable en Vercel o Docker con healthcheck integrado",
+    "Procesamiento de datos con Python (pandas, geopy, fpdf2) + visualización Next.js 16"
+  ],
+  "publicApiSurface": [
+    "GET /api/health — healthcheck del servicio",
+    "GET /mapa-demanda — mapa interactivo de paradas y rutas",
+    "GET /mapa-demanda?sidebar=true — mapa con panel de paradas abierto",
+    "GET /informe — reporte completo de demanda",
+    "GET /public/data/paradas.json — paradas activas con coordenadas",
+    "GET /public/data/custom_routes.json — rutas piloto con puntos y colores",
+    "GET /public/data/summary.json — métricas, series y sugerencias del estudio",
+    "GET /public/data/map_points.json — puntos del mapa de calor (anonimizados)",
+    "GET /public/downloads/reporte-demanda-transporte.pdf — reporte PDF",
+    "GET /public/downloads/public_points.csv — dataset CSV descargable",
+    "loadSiteData() — carga server-side de summary.json y map_points.json",
+    "PublicMapPage — componente cliente del mapa con geolocalización y filtrado por ruta",
+    "PublicStop, PublicRoute, MapPayload, SummaryPayload — tipos TypeScript públicos"
+  ]
+}

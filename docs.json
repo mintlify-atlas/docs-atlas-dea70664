@@ -1,72 +1,89 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "Transporte Tijuana",
+  "theme": "almond",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#9d7524",
+    "light": "#5c0d2e",
+    "dark": "#bdb0b7"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
+  "favicon": "https://media.brand.dev/9e728109-afcd-4720-bbf0-7304e7f609f7.png",
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/danitocsc/transporte-unrc-web-public"
     }
-  },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/danitocsc/transporte-unrc-web-public"
     }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentación",
+        "groups": [
+          {
+            "group": "Introducción",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "El Sitio Público",
+            "pages": [
+              "site/mapa-demanda",
+              "site/informe",
+              "site/datos-publicos"
+            ]
+          },
+          {
+            "group": "Datos y Metodología",
+            "pages": [
+              "data/estructura-datos",
+              "data/privacidad",
+              "data/pipeline"
+            ]
+          },
+          {
+            "group": "Despliegue",
+            "pages": [
+              "deployment/vercel",
+              "deployment/docker",
+              "deployment/configuracion"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Referencia Técnica",
+        "groups": [
+          {
+            "group": "API",
+            "pages": [
+              "api/health",
+              "api/data-files"
+            ]
+          },
+          {
+            "group": "Componentes",
+            "pages": [
+              "components/publicmappage",
+              "components/publicstopsmap",
+              "components/informe-sections"
+            ]
+          },
+          {
+            "group": "Tipos",
+            "pages": [
+              "types/transport-types",
+              "types/site-data"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }
